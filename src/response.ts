@@ -13,6 +13,10 @@ type Tracker = {
   assignees?: { login: string }[] | null;
 };
 
+export function trackerTitle(name: string): string {
+  return `${name}: external requests awaiting first response`;
+}
+
 // Associations GitHub assigns to people who answer on behalf of the organization
 const INTERNAL = new Set<string | undefined>(["OWNER", "MEMBER", "COLLABORATOR"]);
 
@@ -79,7 +83,7 @@ export function reminderDue(lastReminder: string, today: string, reminderDays: n
 // Keeps one tracking issue per repository and mentions the maintainers when a request changes its status, and again while requests stay overdue
 export async function planResponse(repo: Repo, config: Config, trackers: Tracker[], items: Item[]): Promise<Action[]> {
   const target = { owner: ORG, repo: NAME };
-  const title = `${repo.name}: external requests awaiting first response`;
+  const title = trackerTitle(repo.name);
   const tracker = trackers.find((issue) => issue.title === title);
 
   if (items.length === 0) {

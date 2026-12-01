@@ -4,7 +4,7 @@ import { planFiles } from "./files.ts";
 import { type Action, APP_SLUG, type Change, createCommit, NAME, ORG, OWNERS_TEAM, octokit } from "./github.ts";
 import { renderInventory } from "./inventory.ts";
 import { archiveProblems, dependencyProblems, maintainerProblems, planProblems } from "./problems.ts";
-import { planResponse, RESPONSE_LABEL, unansweredItems } from "./response.ts";
+import { planResponse, RESPONSE_LABEL, trackerTitle, unansweredItems } from "./response.ts";
 import { renderSchemas } from "./schema.ts";
 import { planSettings } from "./settings.ts";
 
@@ -140,14 +140,19 @@ const trackers =
 // A failed repository does not stop the others, but it fails the run so the workflow reports it
 let failed = false;
 
-// Sync every active repository on its own
+// Sync every repository on its own
 for (const repo of repos) {
   const liveRepo = live.find((candidate) => candidate.name === repo.name);
-  if (!liveRepo || liveRepo.archived || (partial && !only.includes(repo.name))) {
+  if (partial && !only.includes(repo.name)) {
     continue;
   }
   try {
     await section(repo.name, async () => {
+      // An archived or deleted repository is not synced, and its requests no longer wait for an answer, so its response tracker is closed
+      if (!liveRepo || liveRepo.archived) {
+        return { tracking: mode === "apply" ? [] : await planResponse(repo, config, trackers, []) };
+      }
+
       // The maintainers are checked first, since a repository without a reachable one is suggested for archiving sooner
       const invalid = await maintainerProblems(repo);
 
@@ -178,6 +183,20 @@ for (const repo of repos) {
     reported = true;
     console.log(`\n### ${repo.name} failed\n\n${error instanceof Error ? error.message : error}`);
   }
+}
+
+// Repositories removed from the config are not synced above, so their response trackers are closed here
+if (mode !== "apply" && !partial) {
+  const listed = new Set(repos.map((repo) => trackerTitle(repo.name)));
+  await section("Removed repositories", async () => ({
+    tracking: trackers
+      .filter((tracker) => !listed.has(tracker.title))
+      .map((tracker) => ({
+        description: `close response tracker #${tracker.number}`,
+        run: () =>
+          octokit.rest.issues.update({ owner: ORG, repo: NAME, issue_number: tracker.number, state: "closed" }),
+      })),
+  }));
 }
 
 // Problems of the config fail a plan so they are fixed before merging, track turns all problems into issues
