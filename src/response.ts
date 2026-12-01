@@ -67,10 +67,12 @@ export async function unansweredItems(repo: Repo, responseDays: number, warningD
     if (replies.some((reply) => INTERNAL.has(reply.author_association) && reply.user?.type !== "Bot")) {
       continue;
     }
+
+    // GitHub's redirect host keeps the link working without adding a reference to the request's timeline
     items.push({
       number: request.number,
       title: request.title,
-      url: request.html_url,
+      url: request.html_url.replace("https://github.com/", "https://redirect.github.com/"),
       opened: request.created_at.slice(0, 10),
       status,
     });
