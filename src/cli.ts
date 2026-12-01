@@ -1,7 +1,17 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { loadConfig, reconcile, repoFile } from "./config.ts";
 import { planFiles } from "./files.ts";
-import { type Action, APP_SLUG, type Change, createCommit, NAME, ORG, OWNERS_TEAM, octokit } from "./github.ts";
+import {
+  type Action,
+  APP_SLUG,
+  type Change,
+  createCommit,
+  issueLink,
+  NAME,
+  ORG,
+  OWNERS_TEAM,
+  octokit,
+} from "./github.ts";
 import { renderInventory } from "./inventory.ts";
 import { archiveProblems, dependencyProblems, maintainerProblems, planProblems } from "./problems.ts";
 import { planResponse, RESPONSE_LABEL, trackerTitle, unansweredItems } from "./response.ts";
@@ -192,7 +202,7 @@ if (mode !== "apply" && !partial) {
     tracking: trackers
       .filter((tracker) => !listed.has(tracker.title))
       .map((tracker) => ({
-        description: `close response tracker \`#${tracker.number}\``,
+        description: `close response tracker ${issueLink(tracker.number)}`,
         run: () =>
           octokit.rest.issues.update({ owner: ORG, repo: NAME, issue_number: tracker.number, state: "closed" }),
       })),
