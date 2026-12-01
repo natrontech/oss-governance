@@ -192,7 +192,7 @@ if (mode !== "apply" && !partial) {
     tracking: trackers
       .filter((tracker) => !listed.has(tracker.title))
       .map((tracker) => ({
-        description: `close response tracker #${tracker.number}`,
+        description: `close response tracker \`#${tracker.number}\``,
         run: () =>
           octokit.rest.issues.update({ owner: ORG, repo: NAME, issue_number: tracker.number, state: "closed" }),
       })),

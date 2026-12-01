@@ -117,7 +117,7 @@ export async function planResponse(repo: Repo, config: Config, trackers: Tracker
         continue;
       }
       cleanup.push({
-        description: `${outdated ? "hide" : "strike through answered requests in"} reminder on response tracker #${tracker.number}`,
+        description: `${outdated ? "hide" : "strike through answered requests in"} reminder on response tracker \`#${tracker.number}\``,
         run: async () => {
           if (body !== comment.body) {
             await octokit.graphql(
@@ -143,7 +143,7 @@ export async function planResponse(repo: Repo, config: Config, trackers: Tracker
     return [
       ...cleanup,
       {
-        description: `close response tracker #${tracker.number}`,
+        description: `close response tracker \`#${tracker.number}\``,
         run: () => octokit.rest.issues.update({ ...target, issue_number: tracker.number, state: "closed" }),
       },
     ];
@@ -199,7 +199,7 @@ export async function planResponse(repo: Repo, config: Config, trackers: Tracker
   return [
     ...cleanup,
     {
-      description: `update response tracker #${tracker.number}, requests to notify: ${notify.length}`,
+      description: `update response tracker \`#${tracker.number}\`, requests to notify: ${notify.length}`,
       run: async () => {
         await octokit.rest.issues.update({ ...target, issue_number: tracker.number, body, assignees });
         if (notify.length > 0) {
