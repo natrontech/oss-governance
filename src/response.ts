@@ -3,6 +3,9 @@ import { type Action, assigneesOf, mentions, NAME, ORG, octokit } from "./github
 
 export const RESPONSE_LABEL = "response-time";
 
+// Opening line of the comments that remind the maintainers, after their mentions
+const REMINDER = "these requests need a first response:";
+
 type Status = "due" | "overdue";
 export type Item = { number: number; title: string; url: string; opened: string; status: Status };
 type Tracker = {
@@ -76,17 +79,65 @@ export function reminderDue(lastReminder: string, today: string, reminderDays: n
   return (Date.parse(today) - Date.parse(lastReminder)) / 86_400_000 >= reminderDays;
 }
 
+// Strikes through the requests of a reminder that no longer wait, and tells whether none of them does
+export function strikeAnswered(body: string, waiting: Set<number>): { body: string; outdated: boolean } {
+  const lines = body.split("\n").map((line) => {
+    const number = line.match(/^- \[#(\d+)\]/)?.[1];
+    return number && !waiting.has(Number(number)) ? `- ~~${line.slice(2)}~~` : line;
+  });
+  return { body: lines.join("\n"), outdated: !lines.some((line) => line.startsWith("- [#")) };
+}
+
 // Keeps one tracking issue per repository and mentions the maintainers when a request changes its status, and again while requests stay overdue
 export async function planResponse(repo: Repo, config: Config, trackers: Tracker[], items: Item[]): Promise<Action[]> {
   const target = { owner: ORG, repo: NAME };
   const title = `${repo.name}: external requests awaiting first response`;
   const tracker = trackers.find((issue) => issue.title === title);
 
+  // Reminders strike through the requests answered since, and are hidden as outdated once none of their requests waits
+  const cleanup: Action[] = [];
+  if (tracker) {
+    const { repository } = await octokit.graphql<{
+      repository: { issue: { comments: { nodes: { id: string; body: string; isMinimized: boolean }[] } } };
+    }>(
+      `query ($owner: String!, $repo: String!, $number: Int!) { repository(owner: $owner, name: $repo) { issue(number: $number) { comments(last: 100) { nodes { id body isMinimized } } } } }`,
+      { ...target, number: tracker.number },
+    );
+    const waiting = new Set(items.map((item) => item.number));
+    for (const comment of repository.issue.comments.nodes) {
+      if (comment.isMinimized || !comment.body.includes(REMINDER)) {
+        continue;
+      }
+      const { body, outdated } = strikeAnswered(comment.body, waiting);
+      if (body === comment.body && !outdated) {
+        continue;
+      }
+      cleanup.push({
+        description: `${outdated ? "hide" : "strike through answered requests in"} reminder on response tracker #${tracker.number}`,
+        run: async () => {
+          if (body !== comment.body) {
+            await octokit.graphql(
+              "mutation ($id: ID!, $body: String!) { updateIssueComment(input: { id: $id, body: $body }) { clientMutationId } }",
+              { id: comment.id, body },
+            );
+          }
+          if (outdated) {
+            await octokit.graphql(
+              "mutation ($id: ID!) { minimizeComment(input: { subjectId: $id, classifier: OUTDATED }) { clientMutationId } }",
+              { id: comment.id },
+            );
+          }
+        },
+      });
+    }
+  }
+
   if (items.length === 0) {
     if (!tracker) {
       return [];
     }
     return [
+      ...cleanup,
       {
         description: `close response tracker #${tracker.number}`,
         run: () => octokit.rest.issues.update({ ...target, issue_number: tracker.number, state: "closed" }),
@@ -137,11 +188,12 @@ export async function planResponse(repo: Repo, config: Config, trackers: Tracker
   }
   const assigned = (tracker.assignees ?? []).map((assignee) => assignee.login).sort();
   if (tracker.body === body && assigned.join() === assignees.join()) {
-    return [];
+    return cleanup;
   }
 
   // Editing an issue body notifies nobody, so the requests to notify get a comment
   return [
+    ...cleanup,
     {
       description: `update response tracker #${tracker.number}, requests to notify: ${notify.length}`,
       run: async () => {
@@ -151,7 +203,7 @@ export async function planResponse(repo: Repo, config: Config, trackers: Tracker
             ...target,
             issue_number: tracker.number,
             body: [
-              `${mentions(repo.maintainers)} these requests need a first response:`,
+              `${mentions(repo.maintainers)} ${REMINDER}`,
               ...notify.map((item) => `- [#${item.number}](${item.url}) is ${item.status}`),
             ].join("\n"),
           });
