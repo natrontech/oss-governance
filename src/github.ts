@@ -87,6 +87,11 @@ export async function assigneesOf(maintainers: string[]): Promise<string[]> {
   return [...new Set(logins.flat())].sort().slice(0, 10);
 }
 
+// Links an issue here through GitHub's redirect host, which keeps the link from adding a reference to the issue's timeline
+export function issueLink(number: number): string {
+  return `[#${number}](https://redirect.github.com/${ORG}/${NAME}/issues/${number})`;
+}
+
 export function mentions(maintainers: string[]): string {
   return maintainers.map((maintainer) => `@${maintainer}`).join(" ");
 }

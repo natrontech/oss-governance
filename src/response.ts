@@ -1,5 +1,5 @@
 import type { Config, Repo } from "./config.ts";
-import { type Action, assigneesOf, mentions, NAME, ORG, octokit } from "./github.ts";
+import { type Action, assigneesOf, issueLink, mentions, NAME, ORG, octokit } from "./github.ts";
 
 export const RESPONSE_LABEL = "response-time";
 
@@ -119,7 +119,7 @@ export async function planResponse(repo: Repo, config: Config, trackers: Tracker
         continue;
       }
       cleanup.push({
-        description: `${outdated ? "hide" : "strike through answered requests in"} reminder on response tracker \`#${tracker.number}\``,
+        description: `${outdated ? "hide" : "strike through answered requests in"} reminder on response tracker ${issueLink(tracker.number)}`,
         run: async () => {
           if (body !== comment.body) {
             await octokit.graphql(
@@ -145,7 +145,7 @@ export async function planResponse(repo: Repo, config: Config, trackers: Tracker
     return [
       ...cleanup,
       {
-        description: `close response tracker \`#${tracker.number}\``,
+        description: `close response tracker ${issueLink(tracker.number)}`,
         run: () => octokit.rest.issues.update({ ...target, issue_number: tracker.number, state: "closed" }),
       },
     ];
@@ -201,7 +201,7 @@ export async function planResponse(repo: Repo, config: Config, trackers: Tracker
   return [
     ...cleanup,
     {
-      description: `update response tracker \`#${tracker.number}\`, requests to notify: ${notify.length}`,
+      description: `update response tracker ${issueLink(tracker.number)}, requests to notify: ${notify.length}`,
       run: async () => {
         await octokit.rest.issues.update({ ...target, issue_number: tracker.number, body, assignees });
         if (notify.length > 0) {

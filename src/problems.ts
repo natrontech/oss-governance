@@ -4,6 +4,7 @@ import {
   type Action,
   APP_SLUG,
   assigneesOf,
+  issueLink,
   type LiveRepo,
   mentions,
   NAME,
@@ -226,7 +227,7 @@ export async function planProblems(problems: Problem[], config: Config): Promise
     }
     const audience = mentions([OWNERS, ...(issue.assignees ?? []).map((assignee) => assignee.login)]);
     actions.push({
-      description: `remind ${audience} of issue \`#${issue.number}\`, open for ${days} days`,
+      description: `remind ${audience} of issue ${issueLink(issue.number)}, open for ${days} days`,
       run: () =>
         octokit.rest.issues.createComment({
           ...target,
@@ -238,7 +239,7 @@ export async function planProblems(problems: Problem[], config: Config): Promise
   for (const issue of open) {
     if (!problems.some((problem) => problem.title === issue.title)) {
       actions.push({
-        description: `close resolved issue \`#${issue.number}\` "${issue.title}"`,
+        description: `close resolved issue ${issueLink(issue.number)} "${issue.title}"`,
         run: () => octokit.rest.issues.update({ ...target, issue_number: issue.number, state: "closed" }),
       });
     }
