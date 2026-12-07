@@ -43,11 +43,11 @@ jobs:
       - name: Check the generated files are current
         run: git diff --exit-code INVENTORY.md schemas
 
-      # Pull requests from forks get no secrets, so the plan only runs for branches of this repository
+      # Pull requests from forks and Dependabot get no secrets, so the plan only runs for other branches of this repository
       # The plan only reads, so the code of the pull request never holds a token that can change anything
       - name: Create read-only app token
         id: app
-        if: github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.APP_CLIENT_ID }}
@@ -60,7 +60,7 @@ jobs:
           permission-pull-requests: read
 
       - name: Plan
-        if: github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
         # Explicit bash adds pipefail, so a failing plan is not hidden behind tee
