@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { createPatch } from "diff";
 import type { Repo } from "./config.ts";
 import { type Action, createCommit, type LiveRepo, mentions, NAME, ORG, OWNERS_TEAM, octokit } from "./github.ts";
+import { fetchLicense, matchesLicense, renderLicense } from "./license.ts";
 
 const OWNERS = `${ORG}/${OWNERS_TEAM}`;
+const LICENSE_FILES = ["LICENSE", "LICENSE.md", "LICENSE.txt", "LICENCE", "LICENCE.md", "COPYING", "COPYING.md"];
 
 export function renderCodeowners(maintainers: string[]): string {
   return [
@@ -44,35 +46,33 @@ export async function planFiles(repo: Repo, live: LiveRepo): Promise<Action[]> {
     desired.set("SECURITY.md", readFileSync("templates/SECURITY.md", "utf8").replaceAll("{{repo}}", repo.name));
   }
 
-  // The license text is only written when GitHub detects another license than the configured one
-  // An existing file of the right license keeps its copyright line that way
-  const detected = live.license?.spdx_id;
-  if (detected?.toLowerCase() !== repo.license.toLowerCase()) {
-    const { data: license } = await octokit.rest.licenses.get({ license: repo.license });
-    desired.set(
-      "LICENSE",
-      license.body.replace("[year]", String(new Date().getFullYear())).replace("[fullname]", "Natron Tech AG"),
-    );
+  const current = await readFiles(repo.name, "HEAD", [...desired.keys(), ...LICENSE_FILES]);
 
-    // Other license files would leave the repository with two licenses, and files that do not exist stay untouched
-    for (const path of ["LICENSE.md", "LICENSE.txt", "LICENCE", "LICENCE.md", "COPYING", "COPYING.md"]) {
-      desired.set(path, null);
-    }
+  // The license lives in LICENSE, and a license file that already holds the configured license moves there, so it keeps its copyright line
+  const license = await fetchLicense(repo.license);
+  const held = LICENSE_FILES.find((path) => {
+    const text = current.get(path);
+    return text != null && matchesLicense(text, license);
+  });
+  desired.set("LICENSE", held ? current.get(held)! : renderLicense(license, "Natron Tech AG"));
+
+  // Other license files would leave the repository with two licenses, and files that do not exist stay untouched
+  for (const path of LICENSE_FILES.slice(1)) {
+    desired.set(path, null);
   }
 
-  const current = await readFiles(repo.name, "HEAD", [...desired.keys()]);
   const changed = [...desired.keys()].filter((path) => current.get(path) !== desired.get(path));
   if (changed.length === 0) {
     return [];
   }
 
-  // The approver sees a diff of every changed file, except for the license text, which comes unchanged from GitHub
+  // The approver sees a diff of every changed file, except for the license text, which comes unchanged from SPDX or another license file
   const summary = changed.map((path) => {
     if (desired.get(path) == null) {
       return `delete ${path}`;
     }
     if (path === "LICENSE") {
-      return `write LICENSE with the ${repo.license} text, GitHub detects ${detected ?? "no license"}`;
+      return held ? `move ${held} to LICENSE` : `write LICENSE with the ${repo.license} text, no license file holds it`;
     }
     return `${current.get(path) == null ? "add" : "update"} ${path}`;
   });

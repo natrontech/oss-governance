@@ -46,7 +46,7 @@ For every active repository, the bot takes care of three things.
 
 - `.github/CODEOWNERS` with the maintainers
 - `SECURITY.md` from `templates/SECURITY.md`, if the repository doesn't keep its own
-- `LICENSE`, but only if GitHub detects another license than the one in the file
+- `LICENSE` with the text from the [SPDX license list](https://spdx.org/licenses/), unless a license file of the repository already holds the configured license, which then moves to `LICENSE`, and other license files such as `LICENSE.md` or `COPYING` are removed
 
 **Settings:**
 
