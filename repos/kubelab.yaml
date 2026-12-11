@@ -1,4 +1,6 @@
 tier: tier-1
 maintainers:
   - stonith404
+license: FSL-1.1-ALv2
+licenseReason: FSL-1.1-ALv2 keeps others from running KubeLab as a competing hosted service, each release becomes Apache-2.0 after two years, and the exercises in content/ are CC-BY-NC-SA-4.0
 syncSecurityPolicy: false
