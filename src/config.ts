@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
+import { NAME, ORG } from "./github.ts";
 
 const rulesetSchema = z.strictObject({
   requiredApprovals: z.number().int().min(0).max(10).describe("Approvals a pull request needs before it can be merged"),
@@ -200,7 +201,16 @@ export function reconcile(
     if (!listed.has(repo.name)) {
       problems.push({
         title: `${repo.name}: public repository is not listed`,
-        body: `Add \`${repoFile(repo.name, repo.archived === true)}\` or an entry with a reason in \`ignored.yaml\`.`,
+        body: [
+          "Please open a pull request in this repository that adds one of these:",
+          "",
+          `- \`${repoFile(repo.name, repo.archived === true)}\` with the tier and the maintainers, if we should manage the repository`,
+          "- an entry with a reason in `ignored.yaml`, if we should not manage it, for example because it is a fork",
+          "",
+          `The [README](https://github.com/${ORG}/${NAME}#changing-a-repository) explains the options.`,
+          "",
+          `![Just published a new repo :) What about governance?](https://raw.githubusercontent.com/${ORG}/${NAME}/main/assets/unlisted-repository.png)`,
+        ].join("\n"),
         unlisted: repo.name,
       });
     }

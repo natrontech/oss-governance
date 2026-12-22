@@ -1,9 +1,18 @@
 import { expect, test } from "vitest";
 import type { Config } from "./config.ts";
-import { archiveReasons, remindersDue } from "./problems.ts";
+import { archiveReasons, publisherOf, remindersDue } from "./problems.ts";
 
 test("the first reminder comes after the first interval and the next ones after every further interval", () => {
   expect([0, 1, 2, 3, 4, 7].map((days) => remindersDue(days, 1, 3))).toEqual([0, 1, 1, 1, 2, 3]);
+});
+
+test("a forked repository was published by whoever forked it, not by those who fork it further", () => {
+  const fork = (login: string, full_name: string) => ({
+    type: "ForkEvent",
+    actor: { login },
+    payload: { forkee: { full_name } },
+  });
+  expect(publisherOf("a", [fork("stranger", "stranger/a"), fork("creator", "natrontech/a")])).toBe("creator");
 });
 
 const config = { archiveInactiveMonths: 12, archiveNeglectedMonths: 6 } as Config;

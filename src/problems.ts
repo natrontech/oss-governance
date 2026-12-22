@@ -168,14 +168,19 @@ export async function archiveProblems(
   ];
 }
 
-// Whoever created the repository as public or made it public, as far as its event feed of the last 30 days goes back
-async function publisherOf(repo: string): Promise<string | undefined> {
-  const events = await octokit.paginate(octokit.rest.activity.listRepoEvents, { owner: ORG, repo, per_page: 100 });
-  const published = events.find(
-    (event) =>
+type RepoEvent = { type: string | null; actor: { login: string }; payload: object };
+
+// Whoever created the repository as public, forked it or made it public, as far as its event feed of the last 30 days goes back
+export function publisherOf(repo: string, events: RepoEvent[]): string | undefined {
+  const published = events.find((event) => {
+    const payload = event.payload as { ref_type?: string; forkee?: { full_name: string } };
+    return (
       event.type === "PublicEvent" ||
-      (event.type === "CreateEvent" && (event.payload as { ref_type?: string }).ref_type === "repository"),
-  );
+      (event.type === "CreateEvent" && payload.ref_type === "repository") ||
+      // The feed also lists the forks others made of the repository
+      (event.type === "ForkEvent" && payload.forkee?.full_name === `${ORG}/${repo}`)
+    );
+  });
   return published?.actor.login;
 }
 
@@ -193,9 +198,18 @@ export async function planProblems(problems: Problem[], config: Config): Promise
   for (const problem of problems) {
     const issue = open.find((candidate) => candidate.title === problem.title);
 
-    // The person who made an unlisted repository public knows best whether it should be listed or ignored, and a problem without maintainers goes to the owners
+    // The person who created an unlisted repository or made it public knows best whether it should be listed or ignored, and a problem without maintainers goes to the owners
     if (!issue) {
-      const publisher = problem.unlisted && (await publisherOf(problem.unlisted));
+      const publisher =
+        problem.unlisted &&
+        publisherOf(
+          problem.unlisted,
+          await octokit.paginate(octokit.rest.activity.listRepoEvents, {
+            owner: ORG,
+            repo: problem.unlisted,
+            per_page: 100,
+          }),
+        );
       const assigned = publisher ? [publisher] : (problem.maintainers ?? [OWNERS]);
       actions.push({
         description: `open issue "${problem.title}" assigned to ${assigned.join(", ")}`,
