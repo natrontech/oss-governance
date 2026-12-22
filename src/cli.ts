@@ -210,6 +210,7 @@ if (mode !== "apply" && !partial) {
 }
 
 // Problems of the config fail a plan so they are fixed before merging, track turns all problems into issues
+// An unlisted repository does not fail it, since publishing one would otherwise block every pull request here
 if (problems.length > 0) {
   reported = true;
   console.log(`\n### Problems\n\n${problems.map((problem) => `- ${problem.title}`).join("\n")}`);
@@ -223,6 +224,6 @@ if (!reported) {
 if (mode === "track" && process.env.GITHUB_OUTPUT) {
   appendFileSync(process.env.GITHUB_OUTPUT, `changes=${pending}\n`);
 }
-if (failed || (mode === "plan" && problems.some((problem) => !problem.maintainers))) {
+if (failed || (mode === "plan" && problems.some((problem) => !problem.maintainers && !problem.unlisted))) {
   process.exit(1);
 }
