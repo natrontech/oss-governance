@@ -78,6 +78,10 @@ export const repoSchema = z.strictObject({
     .boolean()
     .optional()
     .describe("Set to false to keep the repository's own SECURITY.md instead of the one from templates/SECURITY.md"),
+  checkDependencyUpdates: z
+    .boolean()
+    .optional()
+    .describe("Set to false if the repository updates its dependencies by other means than Dependabot or Renovate"),
   keepUntil: z.iso
     .date()
     .optional()
@@ -100,6 +104,7 @@ export type Repo = {
   responseDays: number | null;
   ruleset: Ruleset;
   syncSecurityPolicy: boolean;
+  checkDependencyUpdates: boolean;
   keepUntil?: string;
 };
 
@@ -126,6 +131,7 @@ export function resolveRepo(config: Config, name: string, archived: boolean, raw
     responseDays: raw.responseDays === undefined ? tier.responseDays : raw.responseDays,
     ruleset: { ...config.ruleset, ...raw.ruleset },
     syncSecurityPolicy: raw.syncSecurityPolicy ?? true,
+    checkDependencyUpdates: raw.checkDependencyUpdates ?? true,
     keepUntil: raw.keepUntil,
   };
 }
