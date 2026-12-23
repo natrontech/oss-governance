@@ -4,5 +4,6 @@ maintainers:
 license: MIT
 licenseReason: Fork of pingdotgg/t3code, which is MIT-licensed, so its license notice must stay with the code
 syncSecurityPolicy: false
+checkDependencyUpdates: false
 ruleset:
   requiredApprovals: 0
