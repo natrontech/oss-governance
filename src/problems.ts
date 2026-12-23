@@ -73,6 +73,9 @@ const DEPENDENCY_CONFIGS = [
 // The maintainers know the ecosystems of their repository, so they set up its dependency updates themselves
 // A repository without workflows, such as a docs or release repository, usually has no dependencies to update
 export async function dependencyProblems(repo: Repo): Promise<Problem[]> {
+  if (!repo.checkDependencyUpdates) {
+    return [];
+  }
   const configs = await readFiles(repo.name, "HEAD", DEPENDENCY_CONFIGS);
   if (
     [...configs.values()].some((content) => content != null) ||
@@ -83,7 +86,10 @@ export async function dependencyProblems(repo: Repo): Promise<Problem[]> {
   return [
     {
       title: `${repo.name}: no Dependabot or Renovate config`,
-      body: "Add a [Dependabot](https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference) or Renovate config that covers the dependencies of the repository, including its GitHub Actions.",
+      body: [
+        "Add a [Dependabot](https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference) or Renovate config that covers the dependencies of the repository, including its GitHub Actions.",
+        `If they are updated by other means, set \`checkDependencyUpdates: false\` in \`repos/${repo.name}.yaml\`.`,
+      ].join("\n"),
       maintainers: repo.maintainers,
     },
   ];

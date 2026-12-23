@@ -65,6 +65,10 @@
       "description": "Set to false to keep the repository's own SECURITY.md instead of the one from templates/SECURITY.md",
       "type": "boolean"
     },
+    "checkDependencyUpdates": {
+      "description": "Set to false if the repository updates its dependencies by other means than Dependabot or Renovate",
+      "type": "boolean"
+    },
     "keepUntil": {
       "description": "Date until which the repository is not suggested for archiving, such as for a finished tool that is still in use",
       "type": "string",
