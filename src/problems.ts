@@ -1,4 +1,4 @@
-import type { Config, Problem, Repo } from "./config.ts";
+import { type Config, type Problem, type Repo, repoFile } from "./config.ts";
 import { readFiles } from "./files.ts";
 import {
   type Action,
@@ -18,6 +18,7 @@ import type { Item } from "./response.ts";
 
 const LABEL = "governance";
 const OWNERS = `${ORG}/${OWNERS_TEAM}`;
+const UNLISTED_IMAGE = `![Just published a new repo :) What about governance?](https://raw.githubusercontent.com/${ORG}/${NAME}/main/assets/unlisted-repository.png)`;
 
 // The same people maintain many repositories, so each one is looked up once
 const lookups = new Map<string, Promise<boolean>>();
@@ -195,6 +196,29 @@ export function remindersDue(days: number, first: number, every: number): number
   return days < first ? 0 : 1 + Math.floor((days - first) / every);
 }
 
+// Whether the changed files of a pull request add a file or an ignore entry for the repository
+export function listsRepo(repo: string, files: { filename: string; patch?: string }[]): boolean {
+  return files.some(
+    ({ filename, patch }) =>
+      filename === repoFile(repo, false) ||
+      filename === repoFile(repo, true) ||
+      (filename === "ignored.yaml" && patch?.split("\n").some((line) => line.startsWith(`+${repo}:`))),
+  );
+}
+
+// Whether an open pull request here already lists the repository
+async function listingProposed(repo: string): Promise<boolean> {
+  const target = { owner: ORG, repo: NAME };
+  for (const pull of await octokit.paginate(octokit.rest.pulls.list, { ...target, state: "open" })) {
+    if (
+      listsRepo(repo, await octokit.paginate(octokit.rest.pulls.listFiles, { ...target, pull_number: pull.number }))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Keeps one open issue per problem, identified by its title, and closes issues whose problem is gone
 export async function planProblems(problems: Problem[], config: Config): Promise<Action[]> {
   const target = { owner: ORG, repo: NAME };
@@ -223,7 +247,7 @@ export async function planProblems(problems: Problem[], config: Config): Promise
           octokit.rest.issues.create({
             ...target,
             title: problem.title,
-            body: problem.body,
+            body: problem.unlisted ? `${problem.body}\n\n${UNLISTED_IMAGE}` : problem.body,
             labels: [LABEL],
             assignees: await assigneesOf(assigned),
           }),
@@ -231,7 +255,7 @@ export async function planProblems(problems: Problem[], config: Config): Promise
       continue;
     }
 
-    // An unlisted repository stays public without a governance decision, so its assignees and the owners are reminded until it is listed
+    // An unlisted repository stays public without a governance decision, so its assignees and the owners are reminded until a pull request lists it
     // Days are counted by calendar date, so a scheduled run that starts a few minutes earlier than the one that opened the issue still counts a full day
     if (!problem.unlisted) {
       continue;
@@ -245,6 +269,9 @@ export async function planProblems(problems: Problem[], config: Config): Promise
     if (comments.filter((comment) => comment.user?.login === `${APP_SLUG}[bot]`).length >= due) {
       continue;
     }
+    if (await listingProposed(problem.unlisted)) {
+      continue;
+    }
     const audience = mentions([OWNERS, ...(issue.assignees ?? []).map((assignee) => assignee.login)]);
     actions.push({
       description: `remind ${audience} of issue ${issueLink(issue.number)}, open for ${days} days`,
@@ -252,7 +279,7 @@ export async function planProblems(problems: Problem[], config: Config): Promise
         octokit.rest.issues.createComment({
           ...target,
           issue_number: issue.number,
-          body: `${audience} \`${problem.unlisted}\` is still public without a governance decision. ${problem.body}`,
+          body: `${audience} reminder: ${problem.body}`,
         }),
     });
   }

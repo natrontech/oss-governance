@@ -208,14 +208,13 @@ export function reconcile(
       problems.push({
         title: `${repo.name}: public repository is not listed`,
         body: [
+          `[${ORG}/${repo.name}](https://github.com/${ORG}/${repo.name}) is public without a governance decision.`,
           "Please open a pull request in this repository that adds one of these:",
           "",
           `- \`${repoFile(repo.name, repo.archived === true)}\` with the tier and the maintainers, if we should manage the repository`,
           "- an entry with a reason in `ignored.yaml`, if we should not manage it, for example because it is a fork",
           "",
           `The [README](https://github.com/${ORG}/${NAME}#changing-a-repository) explains the options.`,
-          "",
-          `![Just published a new repo :) What about governance?](https://raw.githubusercontent.com/${ORG}/${NAME}/main/assets/unlisted-repository.png)`,
         ].join("\n"),
         unlisted: repo.name,
       });
