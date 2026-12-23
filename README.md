@@ -28,6 +28,7 @@ ruleset:
   signedCommits: false
   codeOwnerReview: true
 syncSecurityPolicy: false # keep the own SECURITY.md of the repository
+checkDependencyUpdates: false # the repository updates its dependencies without Dependabot or Renovate
 keepUntil: 2027-11-01 # don't suggest to archive it before this date
 ```
 
@@ -59,7 +60,7 @@ For every active repository, the bot takes care of three things.
 
 - a governance problem, for example a maintainer who left the organization
 - a public repository without a file here, which asks the person who created it or made it public to add one, with a reminder after one day and then every three days
-- a repository with workflows but without Dependabot or Renovate
+- a repository with workflows but without Dependabot or Renovate, unless it sets `checkDependencyUpdates: false`
 - external issues and pull requests that wait too long for a first response, compared to the response time of the tier
 - a repository that could be archived, because it had no activity for 12 months, or for 6 months if no maintainer is left or external requests wait for more than 90 days
 
