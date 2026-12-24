@@ -20,7 +20,7 @@ unlistedReminderDays: 3
 archiveInactiveMonths: 12
 
 # The shorter window for a repository without a reachable maintainer or with an external request unanswered for archiveUnansweredDays
-# This is independent of responseDays, so it also applies to best effort tiers
+# This is independent of responseDays, so it also applies to best effort repositories
 archiveNeglectedMonths: 6
 archiveUnansweredDays: 90
 
@@ -31,7 +31,4 @@ tiers:
     responseDays: 10
   tier-2:
     license: Apache-2.0
-    responseDays: null
-  tier-3:
-    license: CC-BY-SA-4.0
     responseDays: null
