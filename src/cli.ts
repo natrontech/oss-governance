@@ -167,10 +167,9 @@ for (const repo of repos) {
       const invalid = await maintainerProblems(repo);
 
       // External requests without a first response feed both the response tracker and the archive check, which apply does not need
+      // Best effort has no deadline, but the archive check still needs its requests, so zero days list all of them
       const unanswered =
-        mode === "apply" || repo.responseDays === null
-          ? []
-          : await unansweredItems(repo, repo.responseDays, config.responseWarningDays);
+        mode === "apply" ? [] : await unansweredItems(repo, repo.responseDays ?? 0, config.responseWarningDays);
       if (mode !== "apply") {
         problems.push(...(await archiveProblems(repo, liveRepo, config, invalid, unanswered)));
       }
@@ -184,7 +183,11 @@ for (const repo of repos) {
       const settings = await planSettings(repo, liveRepo, owners.id, app!.id);
       return {
         changes: [...settings.actions, ...(await planFiles(repo, liveRepo))],
-        tracking: mode === "apply" ? [] : await planResponse(repo, config, trackers, unanswered),
+        // Without a deadline nobody is reminded, and a tracker from before the repository became best effort is closed
+        tracking:
+          mode === "apply"
+            ? []
+            : await planResponse(repo, config, trackers, repo.responseDays === null ? [] : unanswered),
         notes: settings.notes,
       };
     });
