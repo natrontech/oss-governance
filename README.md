@@ -61,8 +61,8 @@ For every active repository, the bot takes care of three things.
 - a governance problem, for example a maintainer who left the organization
 - a public repository without a file here, which asks the person who created it or made it public to add one, with a reminder after one day and then every three days unless an open pull request already adds it
 - a repository with workflows but without Dependabot or Renovate, unless it sets `checkDependencyUpdates: false`
-- external issues and pull requests that wait too long for a first response, compared to the response time of the tier
-- a repository that could be archived, because it had no activity for 12 months, or for 6 months if no maintainer is left or external requests wait for more than 90 days
+- external issues and pull requests that wait too long for a first response, compared to the response time of the tier, which best effort repositories don't have
+- a repository that could be archived, because it had no activity for 12 months, or for 6 months if no maintainer is left or external requests wait for more than 90 days, also in best effort repositories
 
 A repository can have its own rulesets on top, for example for required status checks, and GitHub combines them with ours.
 If one of them would block the commits of the bot, the bot adds itself as a bypass actor.

@@ -1,3 +1,5 @@
-tier: tier-3
+tier: tier-2
 maintainers:
   - nicololuescher
+license: CC-BY-SA-4.0
+licenseReason: Talk slides are content, not software

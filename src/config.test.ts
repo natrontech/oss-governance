@@ -12,7 +12,6 @@ const config: Config = {
   archiveUnansweredDays: 90,
   tiers: {
     "tier-1": { license: "Apache-2.0", responseDays: 5 },
-    "tier-3": { license: "CC-BY-SA-4.0", responseDays: null },
   },
 };
 
